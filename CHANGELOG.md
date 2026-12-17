@@ -1,5 +1,11 @@
 # PLCrashReporter Change Log
 
+## Version 1.12.3 (Under development)
+
+* **[Fix]** Fix an endless loop in the DWARF unwinder when a register rule is removed after its entry was reused from the free list.
+
+___
+
 ## Version 1.12.2
 
 * **[Fix]** Do not include trailing zero byte in process_path https://github.com/microsoft/plcrashreporter/pull/351
