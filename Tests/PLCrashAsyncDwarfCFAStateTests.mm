@@ -208,6 +208,42 @@ using namespace plcrash::async;
 }
 
 /**
+ * Test that removing a register whose entry was reused from the free list terminates and leaves the free list intact.
+ */
+- (void) testRemoveReusedRegister {
+    __block uint8_t remaining_count = UINT8_MAX;
+    __block BOOL found_removed = YES;
+    __block int reinserted_count = 0;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+        dwarf_cfa_state<uint64_t, int64_t> stack;
+        stack.set_register(1, PLCRASH_DWARF_CFA_REG_RULE_OFFSET, 1);
+        stack.set_register(2, PLCRASH_DWARF_CFA_REG_RULE_OFFSET, 2);
+        stack.remove_register(1);
+        stack.remove_register(2);
+        stack.set_register(1, PLCRASH_DWARF_CFA_REG_RULE_OFFSET, 1);
+        stack.remove_register(1);
+
+        plcrash_dwarf_cfa_reg_rule_t rule;
+        uint64_t value;
+        remaining_count = stack.get_register_count();
+        found_removed = stack.get_register_rule(1, &rule, &value);
+        for (int i = 0; i < DWARF_CFA_STATE_MAX_REGISTERS; i++) {
+            if (stack.set_register(i, PLCRASH_DWARF_CFA_REG_RULE_OFFSET, i))
+                reinserted_count++;
+        }
+        dispatch_semaphore_signal(done);
+    });
+
+    long timed_out = dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+    STAssertEquals(timed_out, 0L, @"remove_register() did not terminate");
+    STAssertEquals(remaining_count, (uint8_t)0, @"Register count was not correctly updated");
+    STAssertFalse(found_removed, @"Register info was returned for a removed register");
+    STAssertEquals(reinserted_count, DWARF_CFA_STATE_MAX_REGISTERS, @"Free list was corrupted by removal");
+}
+
+/**
  * Test pushing and popping of register state.
  */
 - (void) testPushPopState {

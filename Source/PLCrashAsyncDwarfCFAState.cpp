@@ -232,6 +232,7 @@ void dwarf_cfa_state<machine_ptr, machine_ptr_s>::remove_register (dwarf_cfa_sta
         
         /* Decrement the register count */
         _register_count[_table_depth]--;
+        break;
     }
 }
 
